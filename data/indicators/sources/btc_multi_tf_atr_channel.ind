@@ -1,0 +1,40 @@
+language(1)
+indicator("BTC Multi-Timeframe ATR Channel", id = "custom.tc_cbbi", overlay = true, max_bars_back = 300)
+
+display(attachment = "chart", layer_name = "TC.CBBI")
+format(precision = "fixed_step:0.01", axis_labels = "compact", header_labels = "compact", max_decimals = 2)
+
+// ---------------- 输入 ----------------
+maLength     = input.int(38, "MA周期", min = 5, max = 500)
+atrLength    = input.int(100, "ATR周期", min = 5, max = 500)
+channelMult  = input.float(0.5, "通道倍数", min = 0.1, max = 10.0, step = 0.1)
+smoothPeriod = input.int(15, "平滑周期", min = 1, max = 20)
+
+// ---------------- 核心计算 ----------------
+ma  = ta.ema(chart.close, maLength)
+atr = ta.atr(atrLength) * channelMult
+
+rawUpper = ma + atr
+rawLower = ma - atr
+
+// Flowsurface 不做 Pine 式 for-loop 卡尔曼，用 EMA 二次平滑近似
+upperBand = ta.ema(rawUpper, smoothPeriod)
+lowerBand = ta.ema(rawLower, smoothPeriod)
+
+// ---------------- 画线 ----------------
+plot(upperBand, id = "upper", title = "趋势上轨", precision = "decimals:2", color_slot = "upper", width = 1.0)
+plot(lowerBand, id = "lower", title = "趋势下轨", precision = "decimals:2", color_slot = "lower", width = 1.0)
+plot(ma,        id = "mid",   title = "中轨MA",   precision = "decimals:2", color_slot = "mid",   width = 1.0)
+
+// 通道填充
+plot.filledArea("band_fill", "upper", "lower", "多空通道", "color.rgb(120,123,134)", 88, true, "plot_plot")
+
+// ---------------- 样式槽 ----------------
+style("upper", title = "上轨", role = "danger")
+style("lower", title = "下轨", role = "success")
+style("mid",   title = "中轨", role = "neutral")
+
+// Flowsurface 没有 barcolor()；K线染色请用图表层条件格式/高亮，或只看上下轨穿越
+// 如需标记突破，可加 mark：
+mark(title = "BreakUp",  source = "upper", kind = "cross_up",   color_slot = "upper")
+mark(title = "BreakDn",  source = "lower", kind = "cross_down", color_slot = "lower")
